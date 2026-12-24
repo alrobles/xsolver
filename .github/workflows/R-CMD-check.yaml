@@ -56,10 +56,13 @@ jobs:
 
       - uses: r-lib/actions/setup-pandoc@v2
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck
-          needs: '[Depends, Imports, LinkingTo, Suggests]'
+      - name: Install R check dependencies (testthat, rcmdcheck)
+        shell: Rscript {0}
+        run: |
+          repos <- getOption("repos")
+          if (is.null(repos) || any(repos == "@CRAN@")) repos <- c(CRAN = "https://cloud.r-project.org")
+          install.packages(c("testthat", "rcmdcheck"), repos = repos)
+          stopifnot(requireNamespace("testthat", quietly = TRUE), requireNamespace("rcmdcheck", quietly = TRUE))
 
       - name: Stage CRAN tarball
         shell: bash
