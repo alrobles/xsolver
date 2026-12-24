@@ -54,6 +54,8 @@ jobs:
           r-version: ${{ matrix.config.r }}
           use-public-rspm: true
 
+      - uses: r-lib/actions/setup-pandoc@v2
+
       - name: Install R check dependencies (testthat, rcmdcheck)
         shell: Rscript {0}
         run: |

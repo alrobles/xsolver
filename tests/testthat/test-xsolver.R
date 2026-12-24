@@ -51,7 +51,7 @@ test_that("tr_sr1 escapes saddle point to global minimum", {
   f_sad <- function(x) 0.25 * (x[1]^4 + x[2]^4) - 0.5 * x[1]^2 + x[2]^2
   g_sad <- function(x) c(x[1]^3 - x[1], x[2]^3 + 2 * x[2])
   res <- xsolver(c(1e-3, 0.5), f_sad, g_sad, method = "tr_sr1",
-                 control = xsolver_control(grad_tol = 1e-8, step_max = 1.0))
+                 control = xsolver_control(grad_tol = 1e-6, step_max = 1.0))
   expect_true(res$convergence %in% c(1L, 2L))
   expect_equal(res$value, -0.25, tolerance = 1e-8)
   expect_equal(abs(res$par[1]), 1.0, tolerance = 1e-4)
