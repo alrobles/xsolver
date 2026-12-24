@@ -79,6 +79,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
+          echo "=== 1. basic xsolver ==="
+          Rscript -e 'library(xsolver); print(xsolver(c(2, 2), function(x) sum(x^2))$value)'
+          echo "=== 2. selftest 1 thread ==="
+          Rscript -e 'library(xsolver); print(xsolver:::xsolver_abi_selftest(32L, 1L, 7, 0L))'
+          echo "=== 3. selftest 2 threads ==="
+          Rscript -e 'library(xsolver); print(xsolver:::xsolver_abi_selftest(32L, 2L, 7, 0L))'
+          echo "=== 4. dummy_abi 1 thread ==="
+          Rscript -e 'library(xsolver); print(xsolverabidummy::abi_styblinski_demo(32L, 1L, 7))'
+          echo "=== 5. dummy_abi 2 threads ==="
+          Rscript -e 'library(xsolver); print(xsolverabidummy::abi_styblinski_demo(32L, 2L, 7))'
+          echo "=== 6. testthat ==="
           Rscript -e 'library(xsolver); library(testthat); test_dir("tests/testthat", reporter = "progress")'
 
       - name: Run R CMD check --as-cran on staged tarball (offline)
