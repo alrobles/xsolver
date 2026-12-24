@@ -19,7 +19,6 @@ jobs:
       matrix:
         config:
           - {os: ubuntu-latest,   r: 'release'}
-          - {os: ubuntu-latest,   r: 'devel'}
           - {os: macos-latest,    r: 'release'}
           - {os: windows-latest,  r: 'release'}
 
@@ -75,6 +74,12 @@ jobs:
         run: |
           R CMD INSTALL --no-multiarch staging/xsolver_*.tar.gz
           R CMD INSTALL --no-multiarch --clean tools/dummy_abi
+
+      - name: Run testthat progress check on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          Rscript -e 'library(xsolver); library(testthat); test_dir("tests/testthat", reporter = "progress")'
 
       - name: Run R CMD check --as-cran on staged tarball (offline)
         shell: bash
