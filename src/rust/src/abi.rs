@@ -227,6 +227,11 @@ pub fn resolve_worker_threads(requested: usize, thread_safe: bool) -> usize {
     if !thread_safe || requested <= 1 {
         return 1;
     }
+    // Rtools MinGW (`gcc -shared`) linking a Rust staticlib into an R DLL
+    // does not initialize Rust's Win32 TLS callbacks for spawned threads.
+    if cfg!(all(target_os = "windows", target_env = "gnu")) {
+        return 1;
+    }
     let avail = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1);

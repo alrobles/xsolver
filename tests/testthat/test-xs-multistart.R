@@ -129,7 +129,11 @@ test_that("xsolver_abi_v1 selftest verifies version, thread determinism, safety,
   expect_equal(r1[[3L]], 0)
   expect_lt(r1[[4L]], -156.66)
   expect_equal(r1[[7L]], 1)
-  expect_equal(r2[[7L]], 2)
+  if (.Platform$OS.type == "windows") {
+    expect_equal(r2[[7L]], 1)
+  } else {
+    expect_equal(r2[[7L]], 2)
+  }
   expect_identical(r1[c(4:6, 8:11)], r2[c(4:6, 8:11)])
 
   r_null <- xsolver:::xsolver_abi_selftest(4L, 1L, 1, 1L)
