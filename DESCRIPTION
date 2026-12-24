@@ -1,0 +1,45 @@
+Package: xsolver
+Type: Package
+Title: Clean-Room Numerical Optimization Suite in 'Rust'
+Version: 0.1.0
+Authors@R: c(
+    person(given = "Angel Luis", family = "Robles Fernandez",
+           role = c("aut", "cre", "cph"),
+           email = "a.l.robles.fernandez@gmail.com",
+           comment = c(ORCID = "0000-0002-4674-4270")),
+    person(given = "Stephen", family = "Joe", role = "ctb",
+           comment = "Joe and Kuo (2008) Sobol direction numbers"),
+    person(given = "Frances Y.", family = "Kuo", role = "ctb",
+           comment = "Joe and Kuo (2008) Sobol direction numbers"),
+    person(given = "The authors of the dependency Rust crates", role = "ctb",
+           comment = "see inst/AUTHORS file for details"))
+Description: Clean-room MIT numerical optimization suite implemented in
+    stable 'Rust' ('no_std' core) with zero-copy 'savvy' R bindings and a
+    versioned C interface for cross-package native calls. Provides damped
+    BFGS with Hager and Zhang (2006) <doi:10.1137/050635225> bracketed
+    Approximate-Wolfe line search, limited-memory BFGS, Bertsekas Two-Metric
+    Projected L-BFGS ('L-BFGS-B'), matrix-free preconditioned Steihaug-Toint
+    Newton-CG, Powell Dogleg and Symmetric Rank-1 ('SR1') trust-region
+    solvers, composite and non-convex regularized solvers (Proximal Newton,
+    'FISTA' with Barzilai-Borwein and Type-II Anderson acceleration,
+    'OWL-QN', 'TMPN-Orthant', Pseudo-Huber homotopy, and Strong-Rule paths),
+    two-stage Joe and Kuo (2008) <doi:10.1137/070709359> Sobol and stratified
+    Latin Hypercube multi-start global optimization, exact 'UCMINF'
+    reference mode, and optional 'xgrad' and 'lkj' interoperability.
+URL: https://github.com/alrobles/xsolver
+BugReports: https://github.com/alrobles/xsolver/issues
+License: MIT + file LICENSE
+Depends: R (>= 4.1.0)
+Suggests:
+    testthat (>= 3.0.0)
+Enhances:
+    lkj,
+    ucminfrust,
+    xgrad,
+    xmaxent
+SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.88.0)
+Encoding: UTF-8
+Language: en-US
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1

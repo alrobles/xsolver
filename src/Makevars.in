@@ -1,0 +1,49 @@
+TARGET = @TARGET@
+PROFILE = @PROFILE@
+FEATURE_FLAGS = @FEATURE_FLAGS@
+VENDORING = @VENDORING@
+OFFLINE_OPTION = @OFFLINE_OPTION@
+CARGO_JOBS = 2
+
+# Never add -C target-cpu=native (CRAN portability requirement)
+RUSTFLAGS =
+
+TARGET_DIR = ./rust/target
+LIBDIR = $(TARGET_DIR)@TARGET_SUBDIR@/@PROFILE_DIR@
+STATLIB = $(LIBDIR)/libxsolver.a
+PKG_LIBS = -L$(LIBDIR) -lxsolver
+
+CARGO_BUILD_ARGS = --jobs $(CARGO_JOBS) @TARGET_FLAG@ --lib --profile $(PROFILE) $(OFFLINE_OPTION) $(FEATURE_FLAGS) --manifest-path=./rust/Cargo.toml --target-dir $(TARGET_DIR)
+
+all: $(SHLIB) clean_intermediate
+
+$(SHLIB): $(STATLIB)
+
+$(STATLIB):
+	if [ "$(VENDORING)" = "yes" ]; then \
+	  "$(R_HOME)/bin/Rscript" -e "utils::untar('./rust/vendor.tar.xz', exdir = './rust', tar = 'internal')" && \
+	  mkdir -p ./.cargo ./rust/.cargo && \
+	  cp ./cargo_vendor_config.toml ./.cargo/config.toml && \
+	  sed 's|rust/vendor|vendor|' ./cargo_vendor_config.toml > ./rust/.cargo/config.toml; \
+	fi
+	export PATH="$(PATH):$(HOME)/.cargo/bin" && \
+	  export CC="$(CC)" && \
+	  export CFLAGS="$(CFLAGS) -fno-lto" && \
+	  export RUSTFLAGS="$(RUSTFLAGS)" && \
+	  @BEFORE_CARGO_BUILD@ \
+	  cargo build $(CARGO_BUILD_ARGS)
+
+clean_intermediate: $(SHLIB)
+	rm -f $(STATLIB)
+	if [ "$(VENDORING)" = "yes" ]; then \
+	  rm -Rf ./rust/.cargo ./rust/vendor ./rust/target ./.cargo; \
+	fi
+
+clean:
+	rm -Rf $(SHLIB) $(OBJECTS) $(STATLIB) ./rust/target ./rust/vendor ./.cargo
+
+INIT_ALL_CFLAGS = $(ALL_CPPFLAGS) $(ALL_CFLAGS:-mno-omit-leaf-frame-pointer=)
+init.o: init.c
+	$(CC) $(INIT_ALL_CFLAGS) -c init.c -o init.o
+
+.PHONY: all clean_intermediate clean

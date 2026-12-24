@@ -1,0 +1,14 @@
+[workspace]
+members = ["crates/xsolver-core", "crates/xsolver"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+rust-version = "1.88"
+
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0

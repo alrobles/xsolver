@@ -1,0 +1,102 @@
+#!/bin/sh
+if [ -d "${HOME}/.cargo/bin" ]; then
+  export PATH="${PATH}:${HOME}/.cargo/bin"
+fi
+if [ -n "${USERPROFILE}" ]; then
+  if command -v cygpath >/dev/null 2>&1; then
+    UP_POSIX="$(cygpath -u "${USERPROFILE}")"
+  else
+    UP_POSIX="${USERPROFILE}"
+  fi
+  if [ -d "${UP_POSIX}/.cargo/bin" ]; then
+    export PATH="${PATH}:${UP_POSIX}/.cargo/bin"
+  fi
+fi
+
+CARGO_VERSION="$(cargo --version 2>/dev/null)"
+if [ $? -ne 0 ] || [ -z "${CARGO_VERSION}" ]; then
+  echo "-------------- ERROR: CONFIGURATION FAILED --------------------" >&2
+  echo "cargo not found on PATH (rustc >= 1.88.0 required)." >&2
+  exit 1
+fi
+
+RUSTC_VERSION="$(rustc --version 2>/dev/null)"
+if [ $? -ne 0 ] || [ -z "${RUSTC_VERSION}" ]; then
+  echo "-------------- ERROR: CONFIGURATION FAILED --------------------" >&2
+  echo "rustc not found on PATH (rustc >= 1.88.0 required)." >&2
+  exit 1
+fi
+
+RUSTC_SEMVER="$(echo "${RUSTC_VERSION}" | sed -n 's/^rustc \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')"
+if [ -n "${RUSTC_SEMVER}" ]; then
+  RUSTC_MAJOR="$(echo "${RUSTC_SEMVER}" | cut -d. -f1)"
+  RUSTC_MINOR="$(echo "${RUSTC_SEMVER}" | cut -d. -f2)"
+  if [ "${RUSTC_MAJOR}" -lt 1 ] || { [ "${RUSTC_MAJOR}" -eq 1 ] && [ "${RUSTC_MINOR}" -lt 88 ]; }; then
+    echo "-------------- ERROR: CONFIGURATION FAILED --------------------" >&2
+    echo "Found '${RUSTC_VERSION}', but xsolver requires rustc >= 1.88.0." >&2
+    exit 1
+  fi
+fi
+
+# Report Rust versions to comply with CRAN policy
+echo "using Rust package manager: '${CARGO_VERSION}'"
+echo "using Rust compiler: '${RUSTC_VERSION}'"
+
+if [ -n "${SAVVY_PROFILE}" ]; then
+  PROFILE="${SAVVY_PROFILE}"
+elif [ "${DEBUG}" = "true" ]; then
+  PROFILE=dev
+else
+  PROFILE=release
+fi
+
+if [ "${PROFILE}" = "dev" ]; then
+  PROFILE_DIR=debug
+else
+  PROFILE_DIR="${PROFILE}"
+fi
+
+FEATURE_FLAGS=""
+if [ -n "${SAVVY_FEATURES}" ]; then
+  FEATURE_FLAGS="--features '${SAVVY_FEATURES}'"
+fi
+
+if [ -f "src/rust/vendor.tar.xz" ]; then
+  VENDORING="yes"
+  OFFLINE_OPTION="--offline --locked"
+else
+  VENDORING="no"
+  OFFLINE_OPTION=""
+fi
+
+CC="$("${R_HOME}/bin/R" CMD config CC)"
+CC_BIN="$(echo "${CC}" | awk '{print $1}')"
+case "$($CC -dumpmachine)" in
+  aarch64*|arm64*)
+    TARGET="aarch64-pc-windows-gnullvm"
+    CARGO_LINKER_ENV="export CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=\"${CC_BIN}\" \\&\\&"
+    LIBGCC_MOCK_CMD=""
+    ;;
+  *)
+    TARGET="x86_64-pc-windows-gnu"
+    if command -v x86_64-w64-mingw32.static.posix-gcc.exe >/dev/null 2>&1; then
+      WIN_LINKER="x86_64-w64-mingw32.static.posix-gcc.exe"
+    else
+      WIN_LINKER="${CC_BIN}"
+    fi
+    CARGO_LINKER_ENV="export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=\"${WIN_LINKER}\" \\&\\&"
+    LIBGCC_MOCK_CMD='mkdir -p $(LIBDIR)/libgcc_mock \&\& touch $(LIBDIR)/libgcc_mock/libgcc_eh.a \&\& export LIBRARY_PATH="$${LIBRARY_PATH:+$${LIBRARY_PATH};}$(LIBDIR)/libgcc_mock" \&\&'
+    ;;
+esac
+echo "using Rust target: '${TARGET}'"
+
+sed \
+  -e "s|@TARGET@|${TARGET}|" \
+  -e "s|@PROFILE@|${PROFILE}|" \
+  -e "s|@PROFILE_DIR@|${PROFILE_DIR}|" \
+  -e "s|@FEATURE_FLAGS@|${FEATURE_FLAGS}|" \
+  -e "s|@VENDORING@|${VENDORING}|" \
+  -e "s|@OFFLINE_OPTION@|${OFFLINE_OPTION}|" \
+  -e "s|@CARGO_LINKER_ENV@|${CARGO_LINKER_ENV}|" \
+  -e "s|@LIBGCC_MOCK_CMD@|${LIBGCC_MOCK_CMD}|" \
+  src/Makevars.win.in > src/Makevars.win

@@ -1,0 +1,2 @@
+useDynLib(xsolverabidummy, .registration = TRUE)
+export(abi_styblinski_demo)

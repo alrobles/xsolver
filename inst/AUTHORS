@@ -1,0 +1,16 @@
+Authors of vendored Rust crates and embedded tables included in xsolver:
+
+- cc 1.15.0 (MIT OR Apache-2.0): The cc contributors
+- find-msvc-tools 0.1.18 (MIT OR Apache-2.0): The find-msvc-tools contributors
+- libm 0.2.16 (MIT): Alex Crichton, Amanieu d'Antras, Jorge Aparicio, Trevor Gross
+- proc-macro2 1.0.107 (MIT OR Apache-2.0): David Tolnay, Alex Crichton
+- quote 1.0.47 (MIT OR Apache-2.0): David Tolnay
+- savvy 0.11.0 (MIT): Hiroaki Yutani
+- savvy-bindgen 0.11.0 (MIT): Hiroaki Yutani
+- savvy-ffi 0.11.0 (MIT): Hiroaki Yutani
+- savvy-macro 0.11.0 (MIT): Hiroaki Yutani
+- shlex 2.0.1 (MIT OR Apache-2.0): comex, Fenhl, Adrian Taylor, Alex Touchet, Daniel Parks, Garrett Berg
+- syn 3.0.10 (MIT OR Apache-2.0): David Tolnay
+- unicode-ident 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0): David Tolnay
+- xsolver-core 0.1.0 (MIT): Angel Luis Robles Fernandez
+- Joe and Kuo (2008) Sobol direction numbers (new-joe-kuo-6.21201, BSD): Stephen Joe, Frances Y. Kuo

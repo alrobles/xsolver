@@ -1,0 +1,17 @@
+[package]
+name = "xsolver"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room MIT numerical optimization suite (facade)"
+repository = "https://github.com/alrobles/xsolver"
+keywords = ["optimization", "bfgs", "lbfgs", "trust-region", "line-search"]
+categories = ["science", "mathematics"]
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+xsolver-core = { path = "../xsolver-core", version = "=0.1.0" }

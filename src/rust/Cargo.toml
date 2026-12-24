@@ -1,0 +1,23 @@
+[package]
+name = "xsolver-r"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lib]
+name = "xsolver"
+crate-type = ["staticlib"]
+
+[dependencies]
+savvy = "0.11.0"
+xsolver-core = { path = "../../crates/xsolver-core", version = "=0.1.0" } # @xsolver-core-path
+
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
