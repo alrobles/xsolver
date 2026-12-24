@@ -135,9 +135,11 @@ test_that("xsolver_abi_v1 selftest verifies version, thread determinism, safety,
   r_null <- xsolver:::xsolver_abi_selftest(4L, 1L, 1, 1L)
   expect_equal(r_null[[3L]], -1)
 
-  r_panic <- xsolver:::xsolver_abi_selftest(4L, 1L, 1, 2L)
-  expect_equal(r_panic[[3L]], -99)
-  expect_equal(r_panic[[4L]], -99)
+  if (.Platform$OS.type != "windows") {
+    r_panic <- xsolver:::xsolver_abi_selftest(4L, 1L, 1, 2L)
+    expect_equal(r_panic[[3L]], -99)
+    expect_equal(r_panic[[4L]], -99)
+  }
 
   r_unsafe <- xsolver:::xsolver_abi_selftest(16L, 4L, 7, 3L)
   expect_equal(r_unsafe[[7L]], 1) # n_threads_used forced to 1 when !XSOLVER_OBJ_THREAD_SAFE

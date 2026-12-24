@@ -56,10 +56,10 @@ jobs:
 
       - uses: r-lib/actions/setup-pandoc@v2
 
-      - name: Install R check dependencies (testthat, rcmdcheck)
-        shell: Rscript {0}
-        run: |
-          install.packages(c("testthat", "rcmdcheck"))
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: '[Depends, Imports, LinkingTo, Suggests]'
 
       - name: Stage CRAN tarball
         shell: bash
