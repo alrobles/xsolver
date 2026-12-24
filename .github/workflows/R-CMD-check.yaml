@@ -54,10 +54,10 @@ jobs:
           r-version: ${{ matrix.config.r }}
           use-public-rspm: true
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck
-          needs: check
+      - name: Install R check dependencies (testthat, rcmdcheck)
+        shell: Rscript {0}
+        run: |
+          install.packages(c("testthat", "rcmdcheck"))
 
       - name: Stage CRAN tarball
         shell: bash
