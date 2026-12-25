@@ -32,8 +32,8 @@ pub use orthant_smooth::minimize_composite_gram;
 pub use path::{solve_path, solve_path_gram, xs_lambda_max, PathCriterion, PathOptions, PathReport, PathStep};
 pub use penalty::{CompositePenalty, GroupSpec, NonconvexFamily};
 pub use sampling::{
-    is_primitive_gf2, lhs_unit_colmajor, map_unit_to_coord, normal_icdf, sobol_unit_colmajor,
-    SamplingMethod, SplitMix64, MAX_SOBOL_DIM, SOBOL_JOE_KUO_64,
+    lhs_unit_colmajor, map_unit_to_coord, normal_icdf, prepare_unit_samples_colmajor,
+    SamplingMethod, SplitMix64,
 };
 pub use traits::{
     ActiveGramObjective, DiagonalPreconditioner, FiniteDiffHvp, FiniteDiffObjective,

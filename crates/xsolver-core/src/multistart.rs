@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use crate::bounds::{project_box, validate_bounds};
 use crate::linalg::inf_norm;
 use crate::sampling::{
-    lhs_unit_colmajor, map_unit_to_coord, sobol_unit_colmajor, SamplingMethod, MAX_SOBOL_DIM,
+    lhs_unit_colmajor, map_unit_to_coord, prepare_unit_samples_colmajor, SamplingMethod,
 };
 use crate::traits::{HvpObjective, Preconditioner, SmoothObjective};
 use crate::types::{BoxBounds, Method, SolveReport, SolveStatus, SolverOptions};
@@ -18,7 +18,8 @@ pub struct MultistartOptions {
     pub top_k: usize,
     pub sampling: SamplingMethod,
     pub seed: u64,
-    pub sobol_skip: usize,
+    pub unit_samples: Option<Vec<f64>>,
+    pub custom_starts: Option<Vec<Vec<f64>>>,
     pub sample_radius: f64,
     pub sample_lower: Option<Vec<f64>>,
     pub sample_upper: Option<Vec<f64>>,
@@ -39,7 +40,8 @@ impl Default for MultistartOptions {
             top_k: 5,
             sampling: SamplingMethod::Auto,
             seed: 0,
-            sobol_skip: 1,
+            unit_samples: None,
+            custom_starts: None,
             sample_radius: 1.0,
             sample_lower: None,
             sample_upper: None,
@@ -206,7 +208,19 @@ pub fn validate_multistart_inputs(
             return Err(SolveStatus::InvalidInput(-7));
         }
     }
-    if ms_opts.n_starts == 0 || ms_opts.top_k == 0 {
+    if let Some(ref cands) = ms_opts.custom_starts {
+        if ms_opts.top_k == 0 {
+            return Err(SolveStatus::InvalidInput(-6));
+        }
+        for c in cands {
+            if c.len() != dim {
+                return Err(SolveStatus::InvalidInput(-3));
+            }
+            if !c.iter().all(|v| v.is_finite()) {
+                return Err(SolveStatus::InvalidInput(-7));
+            }
+        }
+    } else if ms_opts.n_starts == 0 || ms_opts.top_k == 0 {
         return Err(SolveStatus::InvalidInput(-6));
     }
     if !ms_opts.sample_radius.is_finite() || ms_opts.sample_radius <= 0.0 {
@@ -241,9 +255,6 @@ pub fn generate_starts(
     if dim == 0 {
         return Err(SolveStatus::InvalidInput(-2));
     }
-    if ms_opts.n_starts == 0 {
-        return Err(SolveStatus::InvalidInput(-6));
-    }
     if !ms_opts.sample_radius.is_finite() || ms_opts.sample_radius <= 0.0 {
         return Err(SolveStatus::InvalidInput(-5));
     }
@@ -253,6 +264,26 @@ pub fn generate_starts(
         project_box(&mut x0_proj, b);
     }
 
+    if let Some(ref cands) = ms_opts.custom_starts {
+        let mut starts = Vec::with_capacity(1 + cands.len());
+        starts.push(x0_proj);
+        for c in cands {
+            if c.len() != dim {
+                return Err(SolveStatus::InvalidInput(-3));
+            }
+            let mut pt = c.clone();
+            if let Some(b) = bounds {
+                project_box(&mut pt, b);
+            }
+            starts.push(pt);
+        }
+        return Ok((starts, SamplingMethod::Custom));
+    }
+
+    if ms_opts.n_starts == 0 {
+        return Err(SolveStatus::InvalidInput(-6));
+    }
+
     let mut free_coords = Vec::new();
     for (j, &(lo, hi)) in eff.iter().enumerate() {
         if lo < hi {
@@ -260,28 +291,16 @@ pub fn generate_starts(
         }
     }
 
-    let chosen = match ms_opts.sampling {
-        SamplingMethod::Auto => {
-            if free_coords.len() <= MAX_SOBOL_DIM {
-                SamplingMethod::Sobol
-            } else {
-                SamplingMethod::Lhs
-            }
-        }
-        SamplingMethod::Sobol => {
-            if free_coords.len() > MAX_SOBOL_DIM {
-                return Err(SolveStatus::InvalidInput(-8));
-            }
-            SamplingMethod::Sobol
-        }
-        SamplingMethod::Lhs => SamplingMethod::Lhs,
-    };
-
     let mut starts = Vec::with_capacity(ms_opts.n_starts);
     starts.push(x0_proj.clone());
     let n_sample = ms_opts.n_starts - 1;
+    let default_sampling = match ms_opts.sampling {
+        SamplingMethod::Lhs => SamplingMethod::Lhs,
+        SamplingMethod::Custom => SamplingMethod::Custom,
+        SamplingMethod::Auto | SamplingMethod::Sobol => SamplingMethod::Sobol,
+    };
     if n_sample == 0 {
-        return Ok((starts, chosen));
+        return Ok((starts, default_sampling));
     }
 
     if free_coords.is_empty() {
@@ -292,19 +311,45 @@ pub fn generate_starts(
         for _ in 0..n_sample {
             starts.push(fixed_pt.clone());
         }
-        return Ok((starts, chosen));
+        return Ok((starts, default_sampling));
     }
 
+    let (chosen, use_external) = if ms_opts.unit_samples.is_some() {
+        let c = if ms_opts.sampling == SamplingMethod::Custom {
+            SamplingMethod::Custom
+        } else {
+            SamplingMethod::Sobol
+        };
+        (c, true)
+    } else {
+        match ms_opts.sampling {
+            SamplingMethod::Auto | SamplingMethod::Lhs => (SamplingMethod::Lhs, false),
+            SamplingMethod::Sobol | SamplingMethod::Custom => {
+                return Err(SolveStatus::InvalidInput(-8));
+            }
+        }
+    };
+
     let d_free = free_coords.len();
-    let mut unit = vec![0.0; n_sample * d_free];
-    match chosen {
-        SamplingMethod::Sobol => {
-            sobol_unit_colmajor(n_sample, d_free, ms_opts.seed, ms_opts.sobol_skip, &mut unit)?;
+    let Some(unit_len) = n_sample.checked_mul(d_free) else {
+        return Err(SolveStatus::InvalidInput(-3));
+    };
+    let mut unit = vec![0.0; unit_len];
+    if use_external {
+        let u_raw = ms_opts.unit_samples.as_ref().unwrap();
+        if u_raw.len() == n_sample * d_free {
+            unit.copy_from_slice(u_raw);
+        } else if u_raw.len() == n_sample * dim {
+            for (col, &j) in free_coords.iter().enumerate() {
+                unit[col * n_sample..(col + 1) * n_sample]
+                    .copy_from_slice(&u_raw[j * n_sample..(j + 1) * n_sample]);
+            }
+        } else {
+            return Err(SolveStatus::InvalidInput(-3));
         }
-        SamplingMethod::Lhs => {
-            lhs_unit_colmajor(n_sample, d_free, ms_opts.seed, &mut unit)?;
-        }
-        SamplingMethod::Auto => {}
+        prepare_unit_samples_colmajor(&mut unit, n_sample, d_free, ms_opts.seed)?;
+    } else {
+        lhs_unit_colmajor(n_sample, d_free, ms_opts.seed, &mut unit)?;
     }
 
     for s in 0..n_sample {
@@ -349,9 +394,12 @@ pub fn minimize_multistart_batch<R>(
 where
     R: FnMut(&[(usize, &[f64])], &SolverOptions, bool) -> Vec<(usize, SolveReport)>,
 {
-    let fallback_sampling = match ms_opts.sampling {
-        SamplingMethod::Lhs => SamplingMethod::Lhs,
-        _ => SamplingMethod::Sobol,
+    let fallback_sampling = if ms_opts.custom_starts.is_some() {
+        SamplingMethod::Custom
+    } else if ms_opts.unit_samples.is_some() {
+        SamplingMethod::Sobol
+    } else {
+        SamplingMethod::Lhs
     };
     if let Err(st) = validate_multistart_inputs(x0, bounds, method, solver_opts, ms_opts) {
         return make_multistart_error(x0, st, fallback_sampling, ms_opts.n_starts, n_threads_used);

@@ -11,9 +11,9 @@ use helpers::{
 use savvy::{savvy, savvy_init, FunctionSexp, IntegerSexp, OwnedRealSexp, RealSexp, Sexp};
 use xsolver_core::{
     minimize_bounded, minimize_composite_gram, minimize_multistart, minimize_newton_cg,
-    minimize_newton_cg_multistart, sobol_unit_colmajor, solve_path_gram, BoxBounds,
-    DiagonalPreconditioner, FiniteDiffHvp, FiniteDiffKind, FiniteDiffObjective, HvpObjective,
-    IdentityPreconditioner, Method, MultistartOptions, PathOptions, SolveReport, SolverOptions,
+    minimize_newton_cg_multistart, solve_path_gram, BoxBounds, DiagonalPreconditioner,
+    FiniteDiffHvp, FiniteDiffKind, FiniteDiffObjective, HvpObjective, IdentityPreconditioner,
+    Method, MultistartOptions, PathOptions, SolveReport, SolverOptions,
 };
 
 #[savvy_init]
@@ -417,25 +417,6 @@ fn xsolver_path_r(
 }
 
 #[savvy]
-fn xsolver_sobol_r(n: i32, dim: i32, seed: f64, skip: i32) -> savvy::Result<Sexp> {
-    if n < 0 || dim <= 0 || skip < 1 {
-        return Err(savvy::Error::new("`n >= 0`, `dim >= 1`, `skip >= 1` required"));
-    }
-    if !seed.is_finite() || seed < 0.0 || seed > 9_007_199_254_740_991.0 || seed.fract() != 0.0 {
-        return Err(savvy::Error::new("`seed` must be a finite integer in [0, 2^53 - 1]"));
-    }
-    let n_u = n as usize;
-    let d_u = dim as usize;
-    let len = n_u
-        .checked_mul(d_u)
-        .ok_or_else(|| savvy::Error::new("`n * dim` overflows usize"))?;
-    let mut buf = vec![0.0; len];
-    sobol_unit_colmajor(n_u, d_u, seed as u64, skip as usize, &mut buf)
-        .map_err(|st| savvy::Error::new(st.message()))?;
-    OwnedRealSexp::try_from_slice(&buf)?.into()
-}
-
-#[savvy]
 fn xsolver_abi_selftest(
     n_starts: i32,
     n_threads: i32,
@@ -487,7 +468,8 @@ fn xsolver_multistart_r(
     top_k: i32,
     sampling: &str,
     seed: f64,
-    sobol_skip: i32,
+    unit_samples: RealSexp,
+    custom_starts: RealSexp,
     sample_radius: f64,
     explore_max_iter: i32,
     explore_max_evals: i32,
@@ -520,10 +502,13 @@ fn xsolver_multistart_r(
     if !seed.is_finite() || seed < 0.0 || seed > 9_007_199_254_740_991.0 || seed.fract() != 0.0 {
         return Err(savvy::Error::new("`seed` must be a finite integer in [0, 2^53 - 1]"));
     }
-    if n_starts < 1 || top_k < 1 || sobol_skip < 1 || explore_max_iter < 0 || explore_max_evals < 0 {
+    if n_starts < 1 || top_k < 1 || explore_max_iter < 0 || explore_max_evals < 0 {
         return Err(savvy::Error::new(
-            "`n_starts >= 1`, `top_k >= 1`, `sobol_skip >= 1`, and non-negative explore budgets required",
+            "`n_starts >= 1`, `top_k >= 1`, and non-negative explore budgets required",
         ));
+    }
+    if !custom_starts.is_empty() && (dim == 0 || !custom_starts.len().is_multiple_of(dim)) {
+        return Err(savvy::Error::new("`custom_starts` length must be a multiple of `length(par)`"));
     }
     let bounds = bounds_from_sexp(&lower, &upper);
     let opts = SolverOptions {
@@ -547,7 +532,26 @@ fn xsolver_multistart_r(
         top_k: top_k as usize,
         sampling: samp,
         seed: seed as u64,
-        sobol_skip: sobol_skip as usize,
+        unit_samples: if unit_samples.is_empty() {
+            None
+        } else {
+            Some(unit_samples.as_slice().to_vec())
+        },
+        custom_starts: if custom_starts.is_empty() {
+            if samp == xsolver_core::SamplingMethod::Custom && unit_samples.is_empty() {
+                Some(Vec::new())
+            } else {
+                None
+            }
+        } else {
+            Some(
+                custom_starts
+                    .as_slice()
+                    .chunks_exact(dim)
+                    .map(|c| c.to_vec())
+                    .collect(),
+            )
+        },
         sample_radius,
         sample_lower: if sample_lower.is_empty() {
             None

@@ -434,6 +434,7 @@ pub fn parse_sampling(sampling: &str) -> savvy::Result<SamplingMethod> {
         "auto" => Ok(SamplingMethod::Auto),
         "sobol" => Ok(SamplingMethod::Sobol),
         "lhs" => Ok(SamplingMethod::Lhs),
+        "custom" => Ok(SamplingMethod::Custom),
         _ => Err(savvy::Error::new(format!("Unknown sampling method '{sampling}'"))),
     }
 }
@@ -473,6 +474,7 @@ pub fn multistart_report_to_sexp(rep: MultistartReport, dim: usize) -> savvy::Re
         SamplingMethod::Auto => "auto",
         SamplingMethod::Sobol => "sobol",
         SamplingMethod::Lhs => "lhs",
+        SamplingMethod::Custom => "custom",
     };
 
     let mut full = OwnedListSexp::new(24, true)?;

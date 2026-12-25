@@ -21,6 +21,7 @@ xs_multistart(
   sampling = c("auto", "sobol", "lhs"),
   seed = 0,
   sobol_skip = 1L,
+  starts = NULL,
   sample_radius = 1,
   sample_lower = NULL,
   sample_upper = NULL,
@@ -50,15 +51,21 @@ xs_multistart(
 
 \item{control}{Optional \code{\link[=xsolver_control]{xsolver_control()}} list or named overrides.}
 
-\item{n_starts}{Total starting points including \code{par} (default \code{16L}).}
+\item{n_starts}{Total starting points including \code{par} (default \code{16L}; ignored
+when \code{starts} is supplied).}
 
 \item{top_k}{Number of deduplicated Stage-1 basins to polish (default \code{5L}).}
 
-\item{sampling}{\code{"auto"} (Sobol for \code{d <= 64}, LHS for \code{d > 64}), \code{"sobol"}, or \code{"lhs"}.}
+\item{sampling}{\code{"auto"} (uses \code{sobol::sobol_points()}), \code{"sobol"}, or \code{"lhs"}.}
 
 \item{seed}{Non-negative integer seed for digital shift / LHS permutation.}
 
-\item{sobol_skip}{Starting Sobol index (\verb{>= 1L}).}
+\item{sobol_skip}{Starting Sobol index passed to \code{\link[sobol:sobol_points]{sobol::sobol_points()}}
+(\verb{>= 0L}, default \code{1L}).}
+
+\item{starts}{Optional numeric \code{matrix} or \code{data.frame} of custom candidate
+starting points (each row has length \code{length(par)}), e.g. from
+\code{sobol::sobol_design()}. \code{par} is always prepended as start \verb{#1}.}
 
 \item{sample_radius}{Scale factor for unbounded / half-bounded sampling.}
 
@@ -75,9 +82,10 @@ An S3 object of class \code{c("xsolver_multistart", "xsolver_result")}.
 }
 \description{
 Explores \code{n_starts} deterministic low-discrepancy starting points (Joe & Kuo
-Sobol for \code{d <= 64}, stratified LHS for \code{d > 64}), deduplicates Stage-1
-basins, guarantees inclusion of the \code{par} baseline, and polishes the top-\code{top_k}
-basins to full tolerance.
+Sobol sequences via \code{\link[sobol:sobol_points]{sobol::sobol_points()}} up to \verb{d = 21,201}, stratified
+LHS via \code{sampling = "lhs"}, or user-supplied designs via \code{starts} such as
+\code{sobol::sobol_design()}), deduplicates Stage-1 basins, guarantees inclusion
+of the \code{par} baseline, and polishes the top-\code{top_k} basins to full tolerance.
 }
 \examples{
 him <- function(x) (x[1]^2 + x[2] - 11)^2 + (x[1] + x[2]^2 - 7)^2

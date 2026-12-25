@@ -1,51 +1,10 @@
-#' Low-Discrepancy Joe & Kuo (2008) Sobol Sequence Generator
-#'
-#' Generates deterministic `(n x dim)` Sobol quasi-Monte Carlo points (`dim <= 64`)
-#' scaled to `[lower, upper]`, with optional SplitMix64 digital shift (`seed != 0`).
-#'
-#' @param n Number of points (`>= 0L`).
-#' @param dim Dimension (`1L <= dim <= 64L`).
-#' @param lower,upper Numeric bounds (scalar or length `dim`, default `0` and `1`).
-#' @param seed Non-negative integer seed (`0` disables digital shift).
-#' @param skip Starting sequence index (`>= 1L`, default `1L`).
-#' @return A numeric matrix of shape `n x dim`.
-#' @export
-#' @examples
-#' pts <- xs_sobol(16L, 3L, lower = -1, upper = 1, seed = 42)
-#' dim(pts)
-xs_sobol <- function(n, dim, lower = 0, upper = 1, seed = 0, skip = 1L) {
-  stopifnot(
-    is.numeric(n), length(n) == 1L, is.finite(n), n >= 0,
-    is.numeric(dim), length(dim) == 1L, is.finite(dim), dim >= 1,
-    is.numeric(seed), length(seed) == 1L, is.finite(seed), seed >= 0,
-    seed == trunc(seed), seed <= 9007199254740991,
-    is.numeric(skip), length(skip) == 1L, is.finite(skip), skip >= 1
-  )
-  d <- as.integer(dim)
-  n_i <- as.integer(n)
-  lo <- as.double(lower)
-  up <- as.double(upper)
-  if (length(lo) == 1L) lo <- rep(lo, d)
-  if (length(up) == 1L) up <- rep(up, d)
-  if (length(lo) != d || length(up) != d || any(!is.finite(lo)) || any(!is.finite(up)) || any(lo > up)) {
-    stop("`lower` and `upper` must be finite and satisfy lower <= upper.", call. = FALSE)
-  }
-  flat <- xsolver_sobol_r(n_i, d, as.double(seed), as.integer(skip))
-  mat <- matrix(flat, nrow = n_i, ncol = d)
-  if (n_i > 0L) {
-    for (j in seq_len(d)) {
-      mat[, j] <- pmin(pmax((1 - mat[, j]) * lo[j] + mat[, j] * up[j], lo[j]), up[j])
-    }
-  }
-  mat
-}
-
 #' Two-Stage Sobol / LHS Multi-Start Global Nonlinear Optimizer
 #'
 #' Explores `n_starts` deterministic low-discrepancy starting points (Joe & Kuo
-#' Sobol for `d <= 64`, stratified LHS for `d > 64`), deduplicates Stage-1
-#' basins, guarantees inclusion of the `par` baseline, and polishes the top-`top_k`
-#' basins to full tolerance.
+#' Sobol sequences via [sobol::sobol_points()] up to `d = 21,201`, stratified
+#' LHS via `sampling = "lhs"`, or user-supplied designs via `starts` such as
+#' `sobol::sobol_design()`), deduplicates Stage-1 basins, guarantees inclusion
+#' of the `par` baseline, and polishes the top-`top_k` basins to full tolerance.
 #'
 #' @param par Initial parameter vector (always included as start `#1`).
 #' @param fn Objective `function(x, ...)` or compiled `xgrad` `"xg_f"` kernel.
@@ -55,17 +14,23 @@ xs_sobol <- function(n, dim, lower = 0, upper = 1, seed = 0, skip = 1L) {
 #' @param lower,upper Optional box bounds.
 #' @param hvp,precond Optional HVP and preconditioner for `method = "newton_cg"`.
 #' @param control Optional [xsolver_control()] list or named overrides.
-#' @param n_starts Total starting points including `par` (default `16L`).
+#' @param n_starts Total starting points including `par` (default `16L`; ignored
+#'   when `starts` is supplied).
 #' @param top_k Number of deduplicated Stage-1 basins to polish (default `5L`).
-#' @param sampling `"auto"` (Sobol for `d <= 64`, LHS for `d > 64`), `"sobol"`, or `"lhs"`.
+#' @param sampling `"auto"` (uses `sobol::sobol_points()`), `"sobol"`, or `"lhs"`.
 #' @param seed Non-negative integer seed for digital shift / LHS permutation.
-#' @param sobol_skip Starting Sobol index (`>= 1L`).
+#' @param sobol_skip Starting Sobol index passed to [sobol::sobol_points()]
+#'   (`>= 0L`, default `1L`).
+#' @param starts Optional numeric `matrix` or `data.frame` of custom candidate
+#'   starting points (each row has length `length(par)`), e.g. from
+#'   `sobol::sobol_design()`. `par` is always prepended as start `#1`.
 #' @param sample_radius Scale factor for unbounded / half-bounded sampling.
 #' @param sample_lower,sample_upper Optional sampling bounds intersected with `lower`/`upper`.
 #' @param explore_max_iter,explore_max_evals,explore_grad_tol Stage-1 exploration budget.
 #' @param pre_dedup_x_tol,pre_dedup_f_tol Stage-1 basin deduplication tolerances.
 #' @param post_dedup_x_tol,post_dedup_f_tol Stage-2 basin deduplication tolerances.
 #' @return An S3 object of class `c("xsolver_multistart", "xsolver_result")`.
+#' @importFrom sobol sobol_points
 #' @export
 #' @examples
 #' him <- function(x) (x[1]^2 + x[2] - 11)^2 + (x[1] + x[2]^2 - 7)^2
@@ -87,6 +52,7 @@ xs_multistart <- function(
     sampling = c("auto", "sobol", "lhs"),
     seed = 0,
     sobol_skip = 1L,
+    starts = NULL,
     sample_radius = 1.0,
     sample_lower = NULL,
     sample_upper = NULL,
@@ -104,7 +70,8 @@ xs_multistart <- function(
     is.numeric(top_k), length(top_k) == 1L, is.finite(top_k), top_k >= 1,
     is.numeric(seed), length(seed) == 1L, is.finite(seed), seed >= 0,
     seed == trunc(seed), seed <= 9007199254740991,
-    is.numeric(sobol_skip), length(sobol_skip) == 1L, is.finite(sobol_skip), sobol_skip >= 1,
+    is.numeric(sobol_skip), length(sobol_skip) == 1L, is.finite(sobol_skip),
+    sobol_skip >= 0, sobol_skip == trunc(sobol_skip), sobol_skip <= 9007199254740991,
     is.numeric(sample_radius), length(sample_radius) == 1L, is.finite(sample_radius), sample_radius > 0,
     is.numeric(explore_max_iter), length(explore_max_iter) == 1L, is.finite(explore_max_iter), explore_max_iter >= 0,
     is.numeric(explore_max_evals), length(explore_max_evals) == 1L, is.finite(explore_max_evals), explore_max_evals >= 0,
@@ -151,6 +118,39 @@ xs_multistart <- function(
 
   slo <- if (is.null(sample_lower)) numeric(0) else recycle_bound(sample_lower, "sample_lower")
   sup <- if (is.null(sample_upper)) numeric(0) else recycle_bound(sample_upper, "sample_upper")
+  eff_lo <- pmax(lo, if (length(slo)) slo else -Inf)
+  eff_hi <- pmin(up, if (length(sup)) sup else Inf)
+  if (any(eff_lo > eff_hi) || any(eff_lo == Inf) || any(eff_hi == -Inf)) {
+    stop("Invalid effective sampling bounds.", call. = FALSE)
+  }
+  d_free <- sum(eff_lo < eff_hi)
+
+  custom_starts_flat <- numeric(0)
+  unit_samples_flat <- numeric(0)
+  if (!is.null(starts)) {
+    starts_mat <- if (is.data.frame(starts)) as.matrix(starts) else starts
+    if (!is.matrix(starts_mat) || !is.numeric(starts_mat) || ncol(starts_mat) != n || any(!is.finite(starts_mat))) {
+      stop("`starts` must be a finite numeric matrix or data.frame with ncol(starts) == length(par).", call. = FALSE)
+    }
+    if (!is.null(nm) && !is.null(colnames(starts_mat)) && setequal(colnames(starts_mat), nm)) {
+      starts_mat <- starts_mat[, nm, drop = FALSE]
+    }
+    custom_starts_flat <- if (nrow(starts_mat) > 0L) as.double(t(starts_mat)) else numeric(0)
+    sampling_ffi <- "custom"
+    n_starts_ffi <- as.integer(1L + nrow(starts_mat))
+  } else {
+    n_starts_ffi <- as.integer(n_starts)
+    n_sample <- n_starts_ffi - 1L
+    if (sampling %in% c("auto", "sobol")) {
+      sampling_ffi <- "sobol"
+      if (n_sample > 0L && d_free > 0L) {
+        u_mat <- sobol::sobol_points(n = n_sample, dim = d_free, skip = as.double(sobol_skip))
+        unit_samples_flat <- as.double(u_mat)
+      }
+    } else {
+      sampling_ffi <- "lhs"
+    }
+  }
 
   if (method == "auto") {
     method <- if (!is.null(hvp) || !is.null(precond)) {
@@ -269,11 +269,12 @@ xs_multistart <- function(
     rel_step = con$gradstep[1L],
     abs_step = con$gradstep[2L],
     inv_hessian_lt = invh_arg,
-    n_starts = as.integer(n_starts),
+    n_starts = n_starts_ffi,
     top_k = as.integer(top_k),
-    sampling = sampling,
+    sampling = sampling_ffi,
     seed = as.double(seed),
-    sobol_skip = as.integer(sobol_skip),
+    unit_samples = unit_samples_flat,
+    custom_starts = custom_starts_flat,
     sample_radius = as.double(sample_radius),
     explore_max_iter = as.integer(explore_max_iter),
     explore_max_evals = as.integer(explore_max_evals),

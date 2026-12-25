@@ -12,8 +12,9 @@
     `prox_newton`, `fista_bb` (with safeguarded Type-II Anderson acceleration),
     `owlqn`, `tmpn_orthant`, and `pseudo_huber` homotopy with `MCP`/`SCAD` LLA,
     Strong-Rule screening, and `AICc`/`BIC`/`EBIC` selection.
-  * Two-stage Joe & Kuo (2008) Sobol (`d <= 64`) and stratified LHS
-    (`d > 64`) multi-start global optimization (`xs_multistart()`, `xs_sobol()`).
+  * Two-stage multi-start global optimization (`xs_multistart()`) consuming
+    Sobol sequences (`sobol::sobol_points()`, `sobol::sobol_design()`) and
+    deterministic stratified LHS.
   * `Forward`, `Central`, and 4th-order `Richardson4` finite-difference
     stencils when `gr = NULL`, plus optional `xgrad` and `lkj`
     interoperability.

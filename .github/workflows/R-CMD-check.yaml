@@ -55,13 +55,17 @@ jobs:
 
       - uses: r-lib/actions/setup-pandoc@v2
 
-      - name: Install R check dependencies (testthat, rcmdcheck)
+      - name: Install R check dependencies (sobol, testthat, rcmdcheck)
         shell: Rscript {0}
         run: |
           repos <- getOption("repos")
           if (is.null(repos) || any(repos == "@CRAN@")) repos <- c(CRAN = "https://cloud.r-project.org")
-          install.packages(c("testthat", "rcmdcheck"), repos = repos)
-          stopifnot(requireNamespace("testthat", quietly = TRUE), requireNamespace("rcmdcheck", quietly = TRUE))
+          install.packages(c("sobol", "testthat", "rcmdcheck"), repos = repos)
+          stopifnot(
+            requireNamespace("sobol", quietly = TRUE),
+            requireNamespace("testthat", quietly = TRUE),
+            requireNamespace("rcmdcheck", quietly = TRUE)
+          )
 
       - name: Stage CRAN tarball
         shell: bash

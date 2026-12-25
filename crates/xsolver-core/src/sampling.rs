@@ -2,15 +2,13 @@ use alloc::vec::Vec;
 
 use crate::types::SolveStatus;
 
-/// Maximum dimension supported by the embedded Joe & Kuo (2008) Sobol table.
-pub const MAX_SOBOL_DIM: usize = 64;
-
 /// Low-discrepancy sampling strategy for multi-start initialization.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SamplingMethod {
     Auto,
     Sobol,
     Lhs,
+    Custom,
 }
 
 /// Deterministic 64-bit SplitMix64 PRNG (`#![no_std]`, zero `unsafe`).
@@ -58,199 +56,47 @@ impl SplitMix64 {
     }
 }
 
-/// Authentic Joe & Kuo (2008) `new-joe-kuo-6.21201` primitive polynomials and
-/// initial direction numbers `(degree s, coeff a, m_init[0..s])` for dims `2..=64`.
-pub const SOBOL_JOE_KUO_64: [(u8, u16, [u16; 9]); 63] = [
-    (1, 0, [1, 1, 1, 1, 1, 1, 1, 1, 1]),
-    (2, 1, [1, 3, 1, 1, 1, 1, 1, 1, 1]),
-    (3, 1, [1, 3, 1, 1, 1, 1, 1, 1, 1]),
-    (3, 2, [1, 1, 1, 1, 1, 1, 1, 1, 1]),
-    (4, 1, [1, 1, 3, 3, 1, 1, 1, 1, 1]),
-    (4, 4, [1, 3, 5, 13, 1, 1, 1, 1, 1]),
-    (5, 2, [1, 1, 5, 5, 17, 1, 1, 1, 1]),
-    (5, 4, [1, 1, 5, 5, 5, 1, 1, 1, 1]),
-    (5, 7, [1, 1, 7, 11, 19, 1, 1, 1, 1]),
-    (5, 11, [1, 1, 5, 1, 1, 1, 1, 1, 1]),
-    (5, 13, [1, 1, 1, 3, 11, 1, 1, 1, 1]),
-    (5, 14, [1, 3, 5, 5, 31, 1, 1, 1, 1]),
-    (6, 1, [1, 3, 3, 9, 7, 49, 1, 1, 1]),
-    (6, 13, [1, 1, 1, 15, 21, 21, 1, 1, 1]),
-    (6, 16, [1, 3, 1, 13, 27, 49, 1, 1, 1]),
-    (6, 19, [1, 1, 1, 15, 7, 5, 1, 1, 1]),
-    (6, 22, [1, 3, 1, 15, 13, 25, 1, 1, 1]),
-    (6, 25, [1, 1, 5, 5, 19, 61, 1, 1, 1]),
-    (7, 1, [1, 3, 7, 11, 23, 15, 103, 1, 1]),
-    (7, 4, [1, 3, 7, 13, 13, 15, 69, 1, 1]),
-    (7, 7, [1, 1, 3, 13, 7, 35, 63, 1, 1]),
-    (7, 8, [1, 3, 5, 9, 1, 25, 53, 1, 1]),
-    (7, 14, [1, 3, 1, 13, 9, 35, 107, 1, 1]),
-    (7, 19, [1, 3, 1, 5, 27, 61, 31, 1, 1]),
-    (7, 21, [1, 1, 5, 11, 19, 41, 61, 1, 1]),
-    (7, 28, [1, 3, 5, 3, 3, 13, 69, 1, 1]),
-    (7, 31, [1, 1, 7, 13, 1, 19, 1, 1, 1]),
-    (7, 32, [1, 3, 7, 5, 13, 19, 59, 1, 1]),
-    (7, 37, [1, 1, 3, 9, 25, 29, 41, 1, 1]),
-    (7, 41, [1, 3, 5, 13, 23, 1, 55, 1, 1]),
-    (7, 42, [1, 3, 7, 3, 13, 59, 17, 1, 1]),
-    (7, 50, [1, 3, 1, 3, 5, 53, 69, 1, 1]),
-    (7, 55, [1, 1, 5, 5, 23, 33, 13, 1, 1]),
-    (7, 56, [1, 1, 7, 7, 1, 61, 123, 1, 1]),
-    (7, 59, [1, 1, 7, 9, 13, 61, 49, 1, 1]),
-    (7, 62, [1, 3, 3, 5, 3, 55, 33, 1, 1]),
-    (8, 14, [1, 3, 1, 15, 31, 13, 49, 245, 1]),
-    (8, 21, [1, 3, 5, 15, 31, 59, 63, 97, 1]),
-    (8, 22, [1, 3, 1, 11, 11, 11, 77, 249, 1]),
-    (8, 38, [1, 3, 1, 11, 27, 43, 71, 9, 1]),
-    (8, 47, [1, 1, 7, 15, 21, 11, 81, 45, 1]),
-    (8, 49, [1, 3, 7, 3, 25, 31, 65, 79, 1]),
-    (8, 50, [1, 3, 1, 1, 19, 11, 3, 205, 1]),
-    (8, 52, [1, 1, 5, 9, 19, 21, 29, 157, 1]),
-    (8, 56, [1, 3, 7, 11, 1, 33, 89, 185, 1]),
-    (8, 67, [1, 3, 3, 3, 15, 9, 79, 71, 1]),
-    (8, 70, [1, 3, 7, 11, 15, 39, 119, 27, 1]),
-    (8, 84, [1, 1, 3, 1, 11, 31, 97, 225, 1]),
-    (8, 97, [1, 1, 1, 3, 23, 43, 57, 177, 1]),
-    (8, 103, [1, 3, 7, 7, 17, 17, 37, 71, 1]),
-    (8, 115, [1, 3, 1, 5, 27, 63, 123, 213, 1]),
-    (8, 122, [1, 1, 3, 5, 11, 43, 53, 133, 1]),
-    (9, 8, [1, 3, 5, 5, 29, 17, 47, 173, 479]),
-    (9, 13, [1, 3, 3, 11, 3, 1, 109, 9, 69]),
-    (9, 16, [1, 1, 1, 5, 17, 39, 23, 5, 343]),
-    (9, 22, [1, 3, 1, 5, 25, 15, 31, 103, 499]),
-    (9, 25, [1, 1, 1, 11, 11, 17, 63, 105, 183]),
-    (9, 44, [1, 1, 5, 11, 9, 29, 97, 231, 363]),
-    (9, 47, [1, 1, 5, 15, 19, 45, 41, 7, 383]),
-    (9, 52, [1, 3, 7, 7, 31, 19, 83, 137, 221]),
-    (9, 55, [1, 1, 1, 3, 23, 15, 111, 223, 83]),
-    (9, 59, [1, 1, 5, 13, 31, 15, 55, 25, 161]),
-    (9, 62, [1, 1, 3, 13, 25, 47, 39, 87, 257]),
-];
-
-/// Check whether `P(x) = x^s + a_1 x^{s-1} + ... + a_{s-1} x + 1` is primitive over GF(2).
-pub fn is_primitive_gf2(s: u8, a: u16) -> bool {
-    if s == 0 || s > 15 {
-        return false;
-    }
-    let s_u32 = s as u32;
-    let poly: u32 = (1u32 << s_u32) | ((a as u32) << 1) | 1u32;
-    let order: u32 = (1u32 << s_u32) - 1u32;
-    let mul = |mut x: u32, mut y: u32| -> u32 {
-        let mut r = 0u32;
-        while y != 0 {
-            if (y & 1) != 0 {
-                r ^= x;
-            }
-            x <<= 1;
-            if (x & (1u32 << s_u32)) != 0 {
-                x ^= poly;
-            }
-            y >>= 1;
-        }
-        r
-    };
-    let pow_x = |mut e: u32| -> u32 {
-        let mut res = 1u32;
-        let mut base = 2u32 % poly;
-        while e != 0 {
-            if (e & 1) != 0 {
-                res = mul(res, base);
-            }
-            base = mul(base, base);
-            e >>= 1;
-        }
-        res
-    };
-    if pow_x(order) != 1 {
-        return false;
-    }
-    let mut q = 2u32;
-    while q < order {
-        if order.is_multiple_of(q) && pow_x(order / q) == 1 {
-            return false;
-        }
-        q += 1;
-    }
-    true
-}
-
-fn fill_direction_numbers(dim_idx: usize, v: &mut [u32; 33]) {
-    if dim_idx == 0 {
-        for (k, slot) in v.iter_mut().enumerate().skip(1) {
-            *slot = 1u32 << (32 - k);
-        }
-        return;
-    }
-    let (s_u8, a, m_init) = SOBOL_JOE_KUO_64[dim_idx - 1];
-    let s = s_u8 as usize;
-    for k in 1..=s {
-        v[k] = (m_init[k - 1] as u32) << (32 - k);
-    }
-    for k in (s + 1)..=32 {
-        let mut vk = v[k - s] ^ (v[k - s] >> s);
-        for l in 1..s {
-            if ((a >> (s - 1 - l)) & 1) != 0 {
-                vk ^= v[k - l];
-            }
-        }
-        v[k] = vk;
-    }
-}
-
-/// Generate `n_points` Sobol points in `(0, 1)^dim` in column-major order (`out[i + n_points * j]`).
-pub fn sobol_unit_colmajor(
+/// Validate and optionally digitally-shift external unit-hypercube samples
+/// (`out[i + n_points * j]` in `[0, 1]`) so all coordinates lie strictly in `(0, 1)`.
+pub fn prepare_unit_samples_colmajor(
+    unit_colmajor: &mut [f64],
     n_points: usize,
     dim: usize,
     seed: u64,
-    skip: usize,
-    out_colmajor: &mut [f64],
 ) -> Result<(), SolveStatus> {
     if dim == 0 {
         return Err(SolveStatus::InvalidInput(-2));
     }
-    if dim > MAX_SOBOL_DIM {
-        return Err(SolveStatus::InvalidInput(-8));
-    }
     let Some(req) = n_points.checked_mul(dim) else {
         return Err(SolveStatus::InvalidInput(-3));
     };
-    if out_colmajor.len() < req {
+    if unit_colmajor.len() < req {
         return Err(SolveStatus::InvalidInput(-3));
     }
-    let n0 = (skip.max(1)) as u64;
-    if n0.saturating_add(n_points as u64) > (1u64 << 32) {
-        return Err(SolveStatus::InvalidInput(-6));
+    for &u in &unit_colmajor[..req] {
+        if !u.is_finite() || !(0.0..=1.0).contains(&u) {
+            return Err(SolveStatus::InvalidInput(-3));
+        }
     }
     if n_points == 0 {
         return Ok(());
     }
 
-    const INV_2_32: f64 = 1.0 / 4_294_967_296.0;
-    let g0 = n0 ^ (n0 >> 1);
-    let mut rng = (seed != 0).then(|| SplitMix64::new(seed));
-    let mut v = [0u32; 33];
-
-    for j in 0..dim {
-        fill_direction_numbers(j, &mut v);
-        let shift_j = match rng.as_mut() {
-            Some(r) => (r.next_u64() >> 32) as u32,
-            None => 0u32,
-        };
-        let mut x = 0u32;
-        for bit in 0..32 {
-            if ((g0 >> bit) & 1) != 0 {
-                x ^= v[bit + 1];
+    const TWO_32: f64 = 4_294_967_296.0;
+    const INV_2_32: f64 = 1.0 / TWO_32;
+    if seed != 0 {
+        let mut rng = SplitMix64::new(seed);
+        for j in 0..dim {
+            let shift_j = (rng.next_u64() >> 32) as u32;
+            let col = &mut unit_colmajor[j * n_points..(j + 1) * n_points];
+            for slot in col {
+                let x = (libm::round(*slot * TWO_32) as u64).min(u32::MAX as u64) as u32;
+                *slot = (((x ^ shift_j) as f64) + 0.5) * INV_2_32;
             }
         }
-        let col_offset = j * n_points;
-        out_colmajor[col_offset] = (((x ^ shift_j) as f64) + 0.5) * INV_2_32;
-
-        for i in 1..n_points {
-            let idx = n0 + (i as u64) - 1;
-            let c = ((!idx).trailing_zeros() as usize) + 1;
-            if c <= 32 {
-                x ^= v[c];
-            }
-            out_colmajor[col_offset + i] = (((x ^ shift_j) as f64) + 0.5) * INV_2_32;
+    } else {
+        for slot in &mut unit_colmajor[..req] {
+            *slot = (*slot).clamp(INV_2_32, 1.0 - INV_2_32);
         }
     }
     Ok(())

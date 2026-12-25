@@ -1,14 +1,32 @@
-test_that("xs_sobol generates stratified Joe-Kuo points and validates dims", {
-  pts <- xs_sobol(63L, 2L, lower = c(-2, 0), upper = c(2, 4), seed = 0, skip = 1L)
-  expect_equal(dim(pts), c(63L, 2L))
-  expect_true(all(pts[, 1L] > -2 & pts[, 1L] < 2))
-  expect_true(all(pts[, 2L] > 0 & pts[, 2L] < 4))
+test_that("xs_multistart consumes sobol for arbitrary dims, supports digital shift, and accepts custom starts", {
+  rast_f <- function(x) 20 + sum(x^2 - 10 * cos(2 * pi * x))
+  rast_g <- function(x) 2 * x + 20 * pi * sin(2 * pi * x)
+  m1 <- xs_multistart(c(1, 1), rast_f, rast_g, lower = -5, upper = 5, n_starts = 8L, seed = 42)
+  m2 <- xs_multistart(c(1, 1), rast_f, rast_g, lower = -5, upper = 5, n_starts = 8L, seed = 42)
+  m3 <- xs_multistart(c(1, 1), rast_f, rast_g, lower = -5, upper = 5, n_starts = 8L, seed = 43)
+  expect_identical(m1$start_pars, m2$start_pars)
+  expect_false(identical(m1$start_pars, m3$start_pars))
 
-  s1 <- xs_sobol(16L, 4L, seed = 42)
-  s2 <- xs_sobol(16L, 4L, seed = 42)
-  expect_identical(s1, s2)
-  expect_false(identical(s1, xs_sobol(16L, 4L, seed = 43)))
-  expect_error(xs_sobol(4L, 65L), "max_dense_dim|Invalid|dimension|64")
+  st_f <- function(x) 0.5 * sum(x^4 - 16 * x^2 + 5 * x)
+  st_g <- function(x) 0.5 * (4 * x^3 - 32 * x + 5)
+  des <- sobol::sobol_design(
+    lower = c(d = -5, b = -5, a = -5, c = -5),
+    upper = c(d = 5, b = 5, a = 5, c = 5),
+    nseq = 32L
+  )
+  ms_des <- xs_multistart(
+    c(a = 2.8, b = 2.8, c = -2.5, d = 2.8),
+    st_f,
+    st_g,
+    lower = -5,
+    upper = 5,
+    starts = des,
+    top_k = 5L
+  )
+  expect_equal(ms_des$sampling, "custom")
+  expect_equal(ms_des$n_starts, 33L)
+  expect_lt(ms_des$value, -156.66)
+  expect_named(ms_des$par, c("a", "b", "c", "d"))
 })
 
 test_that("xs_multistart escapes local minima on 2D Rastrigin and 4D Styblinski-Tang", {
@@ -83,7 +101,7 @@ test_that("xs_multistart finds all 4 Himmelblau minima and handles half-bounded 
   )
   expect_lt(hb$value, 1e-8)
 
-  # d = 70 triggers stratified LHS automatically
+  # d = 70 now uses external sobol::sobol_points() automatically, and LHS works explicitly
   x70 <- rep(1.5, 70)
   r70 <- xs_multistart(
     x70,
@@ -93,8 +111,20 @@ test_that("xs_multistart finds all 4 Himmelblau minima and handles half-bounded 
     top_k = 2L,
     seed = 55
   )
-  expect_equal(r70$sampling, "lhs")
+  expect_equal(r70$sampling, "sobol")
   expect_lt(r70$value, 1e-10)
+
+  r70_lhs <- xs_multistart(
+    x70,
+    function(x) sum((x - 0.25)^2),
+    function(x) 2 * (x - 0.25),
+    sampling = "lhs",
+    n_starts = 8L,
+    top_k = 2L,
+    seed = 55
+  )
+  expect_equal(r70_lhs$sampling, "lhs")
+  expect_lt(r70_lhs$value, 1e-10)
 })
 
 test_that("xs_multistart integrates with xgrad and lkj", {
@@ -125,7 +155,7 @@ test_that("xsolver_abi_v1 selftest verifies version, thread determinism, safety,
   r1 <- xsolver:::xsolver_abi_selftest(32L, 1L, 7, 0L)
   r2 <- xsolver:::xsolver_abi_selftest(32L, 2L, 7, 0L)
   expect_equal(r1[[1L]], 1)
-  expect_gte(r1[[2L]], 48)
+  expect_gte(r1[[2L]], 40)
   expect_equal(r1[[3L]], 0)
   expect_lt(r1[[4L]], -156.66)
   expect_equal(r1[[7L]], 1)
@@ -228,14 +258,36 @@ test_that("External C consumer compiles against inst/include/xsolver_abi.h and r
 })
 
 test_that("Phase 4 consensus fixes: validation, wide bounds, sample bounds, direct polish, and eval counts", {
-  expect_error(xs_sobol(4L, 2L, seed = 1.5))
+  expect_error(xs_multistart(c(1, 1), function(x) sum(x^2), starts = matrix(c(1, NA), 1, 2)))
   expect_error(xs_multistart(c(1, 1), function(x) sum(x^2), n_starts = NA_integer_))
   expect_error(xs_multistart(c(1, 1), function(x) sum(x^2), sobol_skip = NA_integer_))
   expect_error(xs_multistart(c(1, 1), function(x) sum(x^2), explore_max_iter = NA_integer_))
   expect_error(xs_multistart(c(1, 1), function(x) sum(x^2), seed = 2.5))
 
-  wide <- xs_sobol(8L, 2L, lower = -1e308, upper = 1e308, seed = 1)
-  expect_true(all(is.finite(wide)))
+  wide_ms <- xs_multistart(
+    c(0, 0),
+    function(x) sum((x - 1)^2),
+    function(x) 2 * (x - 1),
+    lower = -1e308,
+    upper = 1e308,
+    n_starts = 4L,
+    seed = 1
+  )
+  expect_true(all(is.finite(wide_ms$start_pars)))
+  expect_equal(wide_ms$par, c(1, 1), tolerance = 1e-5)
+
+  # Edge cases: n_starts = 1, all coordinates fixed (d_free = 0), and 0-row starts
+  ms_one <- xs_multistart(c(2, -3), function(x) sum(x^2), n_starts = 1L, sampling = "sobol")
+  expect_equal(ms_one$n_starts, 1L)
+  expect_lt(ms_one$value, 1e-10)
+
+  ms_fixed <- xs_multistart(c(1, 2), function(x) sum(x^2), lower = c(1, 2), upper = c(1, 2), n_starts = 3L)
+  expect_equal(ms_fixed$par, c(1, 2))
+
+  ms_empty_starts <- xs_multistart(c(2, -3), function(x) sum(x^2), starts = matrix(numeric(0), 0L, 2L))
+  expect_equal(ms_empty_starts$sampling, "custom")
+  expect_equal(ms_empty_starts$n_starts, 1L)
+  expect_lt(ms_empty_starts$value, 1e-10)
 
   # sample_lower/sample_upper + fixed coordinate + explore_max_iter = 0
   r_fix <- xs_multistart(

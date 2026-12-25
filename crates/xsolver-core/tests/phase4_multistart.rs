@@ -1,42 +1,47 @@
 use xsolver_core::{
-    is_primitive_gf2, lhs_unit_colmajor, map_unit_to_coord, minimize_bounded, minimize_multistart,
-    normal_icdf, sobol_unit_colmajor, BoxBounds, EvalError, FiniteDiffKind, FiniteDiffObjective,
+    lhs_unit_colmajor, map_unit_to_coord, minimize_bounded, minimize_multistart, normal_icdf,
+    prepare_unit_samples_colmajor, BoxBounds, EvalError, FiniteDiffKind, FiniteDiffObjective,
     FnFgObjective, Method, MultistartOptions, SamplingMethod, SolveStatus, SolverOptions,
-    SplitMix64, MAX_SOBOL_DIM, SOBOL_JOE_KUO_64,
+    SplitMix64,
 };
 
 #[test]
-fn sobol_polynomials_primitive_and_2d_stratified() {
-    let mut seen = Vec::with_capacity(SOBOL_JOE_KUO_64.len());
-    for &(s, a, m_init) in &SOBOL_JOE_KUO_64 {
-        assert!(is_primitive_gf2(s, a), "non-primitive ({s}, {a})");
-        assert!(!seen.contains(&(s, a)), "duplicate polynomial ({s}, {a})");
-        seen.push((s, a));
-        for (k, &mk) in m_init.iter().take(s as usize).enumerate() {
-            assert!(mk >= 1 && mk % 2 == 1 && (mk as u32) < (1u32 << (k + 1)));
-        }
-    }
+fn external_unit_samples_digital_shift_and_custom_starts() {
+    let mut u = vec![0.5, 0.25, 0.75, 0.5, 0.75, 0.25];
+    let orig = u.clone();
+    prepare_unit_samples_colmajor(&mut u, 3, 2, 0).unwrap();
+    assert_eq!(u, orig);
 
-    // 63 Sobol points (skip = 1) in 2D must hit 63 distinct cells of the 8x8 grid.
-    let n = 63usize;
-    let mut out = vec![0.0; n * 2];
-    sobol_unit_colmajor(n, 2, 0, 1, &mut out).unwrap();
-    let mut grid = [0usize; 64];
-    for i in 0..n {
-        let u0 = out[i];
-        let u1 = out[n + i];
-        assert!(u0 > 0.0 && u0 < 1.0 && u1 > 0.0 && u1 < 1.0);
-        let c0 = (u0 * 8.0).floor() as usize;
-        let c1 = (u1 * 8.0).floor() as usize;
-        grid[c0 * 8 + c1] += 1;
-    }
-    assert_eq!(grid.iter().filter(|&&cnt| cnt == 1).count(), 63);
+    prepare_unit_samples_colmajor(&mut u, 3, 2, 42).unwrap();
+    assert!(u.iter().all(|&v| v > 0.0 && v < 1.0));
+    assert_ne!(u, orig);
 
-    // Digital shift keeps points strictly in (0, 1).
-    sobol_unit_colmajor(64, MAX_SOBOL_DIM, 42, 1, &mut vec![0.0; 64 * MAX_SOBOL_DIM]).unwrap();
-    let mut shifted = vec![0.0; 128 * 4];
-    sobol_unit_colmajor(128, 4, 12345, 1, &mut shifted).unwrap();
-    assert!(shifted.iter().all(|&u| u > 0.0 && u < 1.0));
+    let mut bad = vec![0.5, 1.2];
+    assert_eq!(
+        prepare_unit_samples_colmajor(&mut bad, 1, 2, 0),
+        Err(SolveStatus::InvalidInput(-3))
+    );
+
+    let mut quad = FnFgObjective::new(2, |x, g| {
+        g[0] = 2.0 * (x[0] - 1.0);
+        g[1] = 2.0 * (x[1] + 2.0);
+        Ok((x[0] - 1.0).powi(2) + (x[1] + 2.0).powi(2))
+    });
+    let ms = minimize_multistart(
+        &mut quad,
+        &[0.0, 0.0],
+        None,
+        Method::BfgsHz,
+        &SolverOptions::default(),
+        &MultistartOptions {
+            custom_starts: Some(vec![vec![1.0, -2.0], vec![-3.0, 4.0]]),
+            top_k: 2,
+            ..Default::default()
+        },
+    );
+    assert_eq!(ms.sampling_used, SamplingMethod::Custom);
+    assert_eq!(ms.n_starts, 3);
+    assert!(ms.best.f < 1e-12);
 }
 
 #[test]
@@ -110,7 +115,7 @@ fn rastrigin_2d_and_styblinski_tang_6d_escape_local_minima() {
     assert!(ms_rast.status.is_converged());
     assert!(ms_rast.best.f < 1e-10, "got f={}", ms_rast.best.f);
     assert!(ms_rast.best.x.iter().all(|&v| v.abs() < 1e-5));
-    assert_eq!(ms_rast.sampling_used, SamplingMethod::Sobol);
+    assert_eq!(ms_rast.sampling_used, SamplingMethod::Lhs);
     assert!(ms_rast.basins.iter().any(|b| b.multiplicity >= 1));
 
     // 6D Styblinski-Tang

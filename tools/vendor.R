@@ -193,10 +193,9 @@ for (crate_path in crates) {
 
 dir.create(file.path(pkg_dir, "inst"), showWarnings = FALSE)
 authors <- c(
-  "Authors of vendored Rust crates and embedded tables included in xsolver:",
+  "Authors of vendored Rust crates included in xsolver:",
   "",
-  entries,
-  "- Joe and Kuo (2008) Sobol direction numbers (new-joe-kuo-6.21201, BSD): Stephen Joe, Frances Y. Kuo"
+  entries
 )
 writeLines(authors, file.path(pkg_dir, "inst", "AUTHORS"), useBytes = TRUE)
 checkout_authors <- file.path(root, "inst", "AUTHORS")

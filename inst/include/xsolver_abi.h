@@ -51,6 +51,7 @@ extern "C" {
 #define XSOLVER_SAMPLING_AUTO 0
 #define XSOLVER_SAMPLING_SOBOL 1
 #define XSOLVER_SAMPLING_LHS 2
+#define XSOLVER_SAMPLING_CUSTOM 3
 
 /* Objective capability flags */
 #define XSOLVER_OBJ_DEFAULT 0u
@@ -110,7 +111,7 @@ typedef struct xsolver_multistart_options_v1 {
   uint64_t seed;
   size_t n_starts;
   size_t top_k;
-  size_t sobol_skip;
+  size_t n_custom_starts;
   size_t explore_max_iter;
   size_t explore_max_evals;
   size_t n_threads;
@@ -120,8 +121,10 @@ typedef struct xsolver_multistart_options_v1 {
   double pre_dedup_f_tol;
   double post_dedup_x_tol;
   double post_dedup_f_tol;
-  const double *sample_lower; /* nullable; length dim */
-  const double *sample_upper; /* nullable; length dim */
+  const double *sample_lower;  /* nullable; length dim */
+  const double *sample_upper;  /* nullable; length dim */
+  const double *unit_samples;  /* nullable; column-major (n_starts - 1) * dim in [0, 1] */
+  const double *custom_starts; /* nullable; column-major dim * n_custom_starts */
 } xsolver_multistart_options_v1;
 
 typedef struct xsolver_multistart_result_v1 {
@@ -164,7 +167,7 @@ typedef struct xsolver_abi_v1 {
       xsolver_result_v1 *res_out);
 
   /*
-   * Two-stage Sobol/LHS multi-start minimization.
+   * Two-stage LHS / external-Sobol / custom multi-start minimization.
    * Callers passing `res_out != NULL` MUST set
    * `res_out->struct_size = sizeof(xsolver_multistart_result_v1)` and
    * `res_out->best.struct_size = sizeof(xsolver_result_v1)`.
@@ -189,17 +192,6 @@ typedef struct xsolver_abi_v1 {
       double *basin_grad_inf_out,
       size_t *basin_multiplicity_out,
       int32_t *basin_status_out);
-
-  /*
-   * Pure Sobol unit-hypercube sampler (`dim <= 64`, column-major
-   * `out_colmajor[i + n_points * j]`).
-   */
-  int (*sobol_sample)(
-      size_t n_points,
-      size_t dim,
-      uint64_t seed,
-      size_t skip,
-      double *out_colmajor);
 } xsolver_abi_v1;
 
 typedef const xsolver_abi_v1 *(*xsolver_abi_v1_getter)(void);

@@ -20,10 +20,10 @@ zero-copy `savvy` R bindings and a versioned C ABI (`inst/include/xsolver_abi.h`
     `owlqn`, `tmpn_orthant`, and `pseudo_huber` homotopy supporting $L_1$,
     Elastic-Net, Group-Lasso, `ispline` non-negativity, `MCP`/`SCAD` LLA,
     Strong-Rule screening, and `AIC`/`AICc`/`BIC`/`EBIC` selection.
-- **Global Multi-Start (`xs_multistart()`, `xs_sobol()`)**:
+- **Global Multi-Start (`xs_multistart()`)**:
   - Two-stage exploration + basin deduplication + full-tolerance polishing
-    using Joe & Kuo (2008) Sobol sequences (`d <= 64`) and deterministic
-    stratified LHS (`d > 64`).
+    consuming Sobol sequences (`sobol::sobol_points()` / `sobol::sobol_design()`)
+    and deterministic stratified LHS.
 - **Native C ABI (`LinkingTo: xsolver`)**:
   - `R_RegisterCCallable("xsolver", "xsolver_abi_v1", ...)` declared in
     `inst/include/xsolver_abi.h`.

@@ -59,8 +59,8 @@ SEXP savvy_xsolver_minimize_r__impl(SEXP c_arg__par, SEXP c_arg__lower, SEXP c_a
     return handle_result(res);
 }
 
-SEXP savvy_xsolver_multistart_r__impl(SEXP c_arg__par, SEXP c_arg__lower, SEXP c_arg__upper, SEXP c_arg__sample_lower, SEXP c_arg__sample_upper, SEXP c_arg__fn_cb, SEXP c_arg__gr_cb, SEXP c_arg__has_gr, SEXP c_arg__hvp_cb, SEXP c_arg__has_hvp, SEXP c_arg__precond_cb, SEXP c_arg__has_precond_cb, SEXP c_arg__diag_precond, SEXP c_arg__method, SEXP c_arg__fd_kind, SEXP c_arg__grad_tol, SEXP c_arg__step_tol, SEXP c_arg__step_max, SEXP c_arg__max_iter, SEXP c_arg__max_evals, SEXP c_arg__lbfgs_memory, SEXP c_arg__max_cg_iter, SEXP c_arg__cg_tol_exp, SEXP c_arg__rel_step, SEXP c_arg__abs_step, SEXP c_arg__inv_hessian_lt, SEXP c_arg__n_starts, SEXP c_arg__top_k, SEXP c_arg__sampling, SEXP c_arg__seed, SEXP c_arg__sobol_skip, SEXP c_arg__sample_radius, SEXP c_arg__explore_max_iter, SEXP c_arg__explore_max_evals, SEXP c_arg__explore_grad_tol, SEXP c_arg__pre_dedup_x_tol, SEXP c_arg__pre_dedup_f_tol, SEXP c_arg__post_dedup_x_tol, SEXP c_arg__post_dedup_f_tol) {
-    SEXP res = savvy_xsolver_multistart_r__ffi(c_arg__par, c_arg__lower, c_arg__upper, c_arg__sample_lower, c_arg__sample_upper, c_arg__fn_cb, c_arg__gr_cb, c_arg__has_gr, c_arg__hvp_cb, c_arg__has_hvp, c_arg__precond_cb, c_arg__has_precond_cb, c_arg__diag_precond, c_arg__method, c_arg__fd_kind, c_arg__grad_tol, c_arg__step_tol, c_arg__step_max, c_arg__max_iter, c_arg__max_evals, c_arg__lbfgs_memory, c_arg__max_cg_iter, c_arg__cg_tol_exp, c_arg__rel_step, c_arg__abs_step, c_arg__inv_hessian_lt, c_arg__n_starts, c_arg__top_k, c_arg__sampling, c_arg__seed, c_arg__sobol_skip, c_arg__sample_radius, c_arg__explore_max_iter, c_arg__explore_max_evals, c_arg__explore_grad_tol, c_arg__pre_dedup_x_tol, c_arg__pre_dedup_f_tol, c_arg__post_dedup_x_tol, c_arg__post_dedup_f_tol);
+SEXP savvy_xsolver_multistart_r__impl(SEXP c_arg__par, SEXP c_arg__lower, SEXP c_arg__upper, SEXP c_arg__sample_lower, SEXP c_arg__sample_upper, SEXP c_arg__fn_cb, SEXP c_arg__gr_cb, SEXP c_arg__has_gr, SEXP c_arg__hvp_cb, SEXP c_arg__has_hvp, SEXP c_arg__precond_cb, SEXP c_arg__has_precond_cb, SEXP c_arg__diag_precond, SEXP c_arg__method, SEXP c_arg__fd_kind, SEXP c_arg__grad_tol, SEXP c_arg__step_tol, SEXP c_arg__step_max, SEXP c_arg__max_iter, SEXP c_arg__max_evals, SEXP c_arg__lbfgs_memory, SEXP c_arg__max_cg_iter, SEXP c_arg__cg_tol_exp, SEXP c_arg__rel_step, SEXP c_arg__abs_step, SEXP c_arg__inv_hessian_lt, SEXP c_arg__n_starts, SEXP c_arg__top_k, SEXP c_arg__sampling, SEXP c_arg__seed, SEXP c_arg__unit_samples, SEXP c_arg__custom_starts, SEXP c_arg__sample_radius, SEXP c_arg__explore_max_iter, SEXP c_arg__explore_max_evals, SEXP c_arg__explore_grad_tol, SEXP c_arg__pre_dedup_x_tol, SEXP c_arg__pre_dedup_f_tol, SEXP c_arg__post_dedup_x_tol, SEXP c_arg__post_dedup_f_tol) {
+    SEXP res = savvy_xsolver_multistart_r__ffi(c_arg__par, c_arg__lower, c_arg__upper, c_arg__sample_lower, c_arg__sample_upper, c_arg__fn_cb, c_arg__gr_cb, c_arg__has_gr, c_arg__hvp_cb, c_arg__has_hvp, c_arg__precond_cb, c_arg__has_precond_cb, c_arg__diag_precond, c_arg__method, c_arg__fd_kind, c_arg__grad_tol, c_arg__step_tol, c_arg__step_max, c_arg__max_iter, c_arg__max_evals, c_arg__lbfgs_memory, c_arg__max_cg_iter, c_arg__cg_tol_exp, c_arg__rel_step, c_arg__abs_step, c_arg__inv_hessian_lt, c_arg__n_starts, c_arg__top_k, c_arg__sampling, c_arg__seed, c_arg__unit_samples, c_arg__custom_starts, c_arg__sample_radius, c_arg__explore_max_iter, c_arg__explore_max_evals, c_arg__explore_grad_tol, c_arg__pre_dedup_x_tol, c_arg__pre_dedup_f_tol, c_arg__post_dedup_x_tol, c_arg__post_dedup_f_tol);
     return handle_result(res);
 }
 
@@ -69,19 +69,13 @@ SEXP savvy_xsolver_path_r__impl(SEXP c_arg__par, SEXP c_arg__lower, SEXP c_arg__
     return handle_result(res);
 }
 
-SEXP savvy_xsolver_sobol_r__impl(SEXP c_arg__n, SEXP c_arg__dim, SEXP c_arg__seed, SEXP c_arg__skip) {
-    SEXP res = savvy_xsolver_sobol_r__ffi(c_arg__n, c_arg__dim, c_arg__seed, c_arg__skip);
-    return handle_result(res);
-}
-
 
 static const R_CallMethodDef CallEntries[] = {
     {"savvy_xsolver_abi_selftest__impl", (DL_FUNC) &savvy_xsolver_abi_selftest__impl, 4},
     {"savvy_xsolver_composite_r__impl", (DL_FUNC) &savvy_xsolver_composite_r__impl, 33},
     {"savvy_xsolver_minimize_r__impl", (DL_FUNC) &savvy_xsolver_minimize_r__impl, 24},
-    {"savvy_xsolver_multistart_r__impl", (DL_FUNC) &savvy_xsolver_multistart_r__impl, 39},
+    {"savvy_xsolver_multistart_r__impl", (DL_FUNC) &savvy_xsolver_multistart_r__impl, 40},
     {"savvy_xsolver_path_r__impl", (DL_FUNC) &savvy_xsolver_path_r__impl, 41},
-    {"savvy_xsolver_sobol_r__impl", (DL_FUNC) &savvy_xsolver_sobol_r__impl, 4},
     {NULL, NULL, 0}
 };
 

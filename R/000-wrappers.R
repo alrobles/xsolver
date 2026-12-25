@@ -53,18 +53,13 @@ NULL
 }
 
 
-`xsolver_multistart_r` <- function(`par`, `lower`, `upper`, `sample_lower`, `sample_upper`, `fn_cb`, `gr_cb`, `has_gr`, `hvp_cb`, `has_hvp`, `precond_cb`, `has_precond_cb`, `diag_precond`, `method`, `fd_kind`, `grad_tol`, `step_tol`, `step_max`, `max_iter`, `max_evals`, `lbfgs_memory`, `max_cg_iter`, `cg_tol_exp`, `rel_step`, `abs_step`, `inv_hessian_lt`, `n_starts`, `top_k`, `sampling`, `seed`, `sobol_skip`, `sample_radius`, `explore_max_iter`, `explore_max_evals`, `explore_grad_tol`, `pre_dedup_x_tol`, `pre_dedup_f_tol`, `post_dedup_x_tol`, `post_dedup_f_tol`) {
-  .Call(savvy_xsolver_multistart_r__impl, `par`, `lower`, `upper`, `sample_lower`, `sample_upper`, `fn_cb`, `gr_cb`, `has_gr`, `hvp_cb`, `has_hvp`, `precond_cb`, `has_precond_cb`, `diag_precond`, `method`, `fd_kind`, `grad_tol`, `step_tol`, `step_max`, `max_iter`, `max_evals`, `lbfgs_memory`, `max_cg_iter`, `cg_tol_exp`, `rel_step`, `abs_step`, `inv_hessian_lt`, `n_starts`, `top_k`, `sampling`, `seed`, `sobol_skip`, `sample_radius`, `explore_max_iter`, `explore_max_evals`, `explore_grad_tol`, `pre_dedup_x_tol`, `pre_dedup_f_tol`, `post_dedup_x_tol`, `post_dedup_f_tol`)
+`xsolver_multistart_r` <- function(`par`, `lower`, `upper`, `sample_lower`, `sample_upper`, `fn_cb`, `gr_cb`, `has_gr`, `hvp_cb`, `has_hvp`, `precond_cb`, `has_precond_cb`, `diag_precond`, `method`, `fd_kind`, `grad_tol`, `step_tol`, `step_max`, `max_iter`, `max_evals`, `lbfgs_memory`, `max_cg_iter`, `cg_tol_exp`, `rel_step`, `abs_step`, `inv_hessian_lt`, `n_starts`, `top_k`, `sampling`, `seed`, `unit_samples`, `custom_starts`, `sample_radius`, `explore_max_iter`, `explore_max_evals`, `explore_grad_tol`, `pre_dedup_x_tol`, `pre_dedup_f_tol`, `post_dedup_x_tol`, `post_dedup_f_tol`) {
+  .Call(savvy_xsolver_multistart_r__impl, `par`, `lower`, `upper`, `sample_lower`, `sample_upper`, `fn_cb`, `gr_cb`, `has_gr`, `hvp_cb`, `has_hvp`, `precond_cb`, `has_precond_cb`, `diag_precond`, `method`, `fd_kind`, `grad_tol`, `step_tol`, `step_max`, `max_iter`, `max_evals`, `lbfgs_memory`, `max_cg_iter`, `cg_tol_exp`, `rel_step`, `abs_step`, `inv_hessian_lt`, `n_starts`, `top_k`, `sampling`, `seed`, `unit_samples`, `custom_starts`, `sample_radius`, `explore_max_iter`, `explore_max_evals`, `explore_grad_tol`, `pre_dedup_x_tol`, `pre_dedup_f_tol`, `post_dedup_x_tol`, `post_dedup_f_tol`)
 }
 
 
 `xsolver_path_r` <- function(`par`, `lower`, `upper`, `unit_l1_weights`, `unit_l2_weights`, `group_ids`, `group_weights`, `family`, `nc_gamma`, `nc_tau`, `lla_steps`, `lambdas`, `n_lambda`, `lambda_min_ratio`, `strong_rule`, `criterion`, `ebic_gamma`, `n_obs`, `loglik_scale`, `fn_cb`, `gr_cb`, `has_gr`, `hvp_cb`, `has_hvp`, `gram_cb`, `has_gram`, `method`, `fd_kind`, `grad_tol`, `step_tol`, `step_max`, `max_iter`, `max_evals`, `lbfgs_memory`, `cg_switch_threshold`, `anderson_memory`, `eps_init`, `homotopy`, `polish`, `rel_step`, `abs_step`) {
   .Call(savvy_xsolver_path_r__impl, `par`, `lower`, `upper`, `unit_l1_weights`, `unit_l2_weights`, `group_ids`, `group_weights`, `family`, `nc_gamma`, `nc_tau`, `lla_steps`, `lambdas`, `n_lambda`, `lambda_min_ratio`, `strong_rule`, `criterion`, `ebic_gamma`, `n_obs`, `loglik_scale`, `fn_cb`, `gr_cb`, `has_gr`, `hvp_cb`, `has_hvp`, `gram_cb`, `has_gram`, `method`, `fd_kind`, `grad_tol`, `step_tol`, `step_max`, `max_iter`, `max_evals`, `lbfgs_memory`, `cg_switch_threshold`, `anderson_memory`, `eps_init`, `homotopy`, `polish`, `rel_step`, `abs_step`)
-}
-
-
-`xsolver_sobol_r` <- function(`n`, `dim`, `seed`, `skip`) {
-  .Call(savvy_xsolver_sobol_r__impl, `n`, `dim`, `seed`, `skip`)
 }
 
 

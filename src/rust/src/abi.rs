@@ -6,10 +6,9 @@ use core::ffi::{c_char, c_int, c_void};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use xsolver_core::{
-    minimize_bounded, minimize_multistart_batch, minimize_newton_cg, sobol_unit_colmajor,
-    BoxBounds, EvalError, FiniteDiffHvp, HvpObjective, IdentityPreconditioner, Method,
-    MultistartOptions, MultistartReport, SamplingMethod, SmoothObjective, SolveReport,
-    SolverOptions,
+    minimize_bounded, minimize_multistart_batch, minimize_newton_cg, BoxBounds, EvalError,
+    FiniteDiffHvp, HvpObjective, IdentityPreconditioner, Method, MultistartOptions,
+    MultistartReport, SamplingMethod, SmoothObjective, SolveReport, SolverOptions,
 };
 
 pub const XSOLVER_ABI_VERSION: u32 = 1;
@@ -74,7 +73,7 @@ pub struct XsolverMultistartOptionsV1 {
     pub seed: u64,
     pub n_starts: usize,
     pub top_k: usize,
-    pub sobol_skip: usize,
+    pub n_custom_starts: usize,
     pub explore_max_iter: usize,
     pub explore_max_evals: usize,
     pub n_threads: usize,
@@ -86,6 +85,8 @@ pub struct XsolverMultistartOptionsV1 {
     pub post_dedup_f_tol: f64,
     pub sample_lower: *const f64,
     pub sample_upper: *const f64,
+    pub unit_samples: *const f64,
+    pub custom_starts: *const f64,
 }
 
 #[repr(C)]
@@ -135,7 +136,6 @@ pub struct XsolverAbiV1 {
         *mut usize,
         *mut i32,
     ) -> c_int,
-    pub sobol_sample: extern "C" fn(usize, usize, u64, usize, *mut f64) -> c_int,
 }
 
 struct CObjectiveAdapter<'a> {
@@ -264,6 +264,7 @@ fn parse_sampling(code: i32) -> Option<SamplingMethod> {
         0 => Some(SamplingMethod::Auto),
         1 => Some(SamplingMethod::Sobol),
         2 => Some(SamplingMethod::Lhs),
+        3 => Some(SamplingMethod::Custom),
         _ => None,
     }
 }
@@ -357,7 +358,7 @@ extern "C" fn abi_init_multistart_options(
                     seed: d.seed,
                     n_starts: d.n_starts,
                     top_k: d.top_k,
-                    sobol_skip: d.sobol_skip,
+                    n_custom_starts: 0,
                     explore_max_iter: d.explore_max_iter,
                     explore_max_evals: d.explore_max_evals,
                     n_threads: d.n_threads,
@@ -369,6 +370,8 @@ extern "C" fn abi_init_multistart_options(
                     post_dedup_f_tol: d.post_dedup_f_tol,
                     sample_lower: core::ptr::null(),
                     sample_upper: core::ptr::null(),
+                    unit_samples: core::ptr::null(),
+                    custom_starts: core::ptr::null(),
                 },
             );
         }
@@ -558,12 +561,31 @@ extern "C" fn abi_multistart(
         let mut hi_buf = Vec::new();
         let bounds = unsafe { parse_bounds(dim, lower, upper, &mut lo_buf, &mut hi_buf) };
 
+        let unit_samples = if !ms_c.unit_samples.is_null() && ms_c.n_starts > 1 {
+            let Some(len) = (ms_c.n_starts - 1).checked_mul(dim) else {
+                return -3;
+            };
+            Some(unsafe { core::slice::from_raw_parts(ms_c.unit_samples, len) }.to_vec())
+        } else {
+            None
+        };
+        let custom_starts = if !ms_c.custom_starts.is_null() && ms_c.n_custom_starts > 0 {
+            let Some(len) = ms_c.n_custom_starts.checked_mul(dim) else {
+                return -3;
+            };
+            let raw = unsafe { core::slice::from_raw_parts(ms_c.custom_starts, len) };
+            Some(raw.chunks_exact(dim).map(|c| c.to_vec()).collect())
+        } else {
+            None
+        };
+
         let ms_opts = MultistartOptions {
             n_starts: ms_c.n_starts,
             top_k: ms_c.top_k,
             sampling,
             seed: ms_c.seed,
-            sobol_skip: ms_c.sobol_skip,
+            unit_samples,
+            custom_starts,
             sample_radius: ms_c.sample_radius,
             sample_lower: if ms_c.sample_lower.is_null() {
                 None
@@ -706,33 +728,6 @@ extern "C" fn abi_multistart(
     }
 }
 
-extern "C" fn abi_sobol_sample(
-    n_points: usize,
-    dim: usize,
-    seed: u64,
-    skip: usize,
-    out_colmajor: *mut f64,
-) -> c_int {
-    let res = catch_unwind(AssertUnwindSafe(|| {
-        if out_colmajor.is_null() && n_points > 0 && dim > 0 {
-            return -1;
-        }
-        let Some(len) = n_points.checked_mul(dim) else {
-            return -3;
-        };
-        let buf = if len == 0 {
-            &mut [][..]
-        } else {
-            unsafe { core::slice::from_raw_parts_mut(out_colmajor, len) }
-        };
-        match sobol_unit_colmajor(n_points, dim, seed, skip, buf) {
-            Ok(()) => 0,
-            Err(st) => st.code(),
-        }
-    }));
-    res.unwrap_or(XSOLVER_STATUS_PANIC)
-}
-
 static ABI_V1: XsolverAbiV1 = XsolverAbiV1 {
     abi_version: XSOLVER_ABI_VERSION,
     struct_size: core::mem::size_of::<XsolverAbiV1>() as u32,
@@ -740,7 +735,6 @@ static ABI_V1: XsolverAbiV1 = XsolverAbiV1 {
     init_multistart_options: abi_init_multistart_options,
     minimize: abi_minimize,
     multistart: abi_multistart,
-    sobol_sample: abi_sobol_sample,
 };
 
 extern "C" fn xsolver_abi_v1_get() -> *const XsolverAbiV1 {

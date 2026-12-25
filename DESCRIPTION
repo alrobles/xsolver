@@ -7,10 +7,6 @@ Authors@R: c(
            role = c("aut", "cre", "cph"),
            email = "a.l.robles.fernandez@gmail.com",
            comment = c(ORCID = "0000-0002-4674-4270")),
-    person(given = "Stephen", family = "Joe", role = "ctb",
-           comment = "Joe and Kuo (2008) Sobol direction numbers"),
-    person(given = "Frances Y.", family = "Kuo", role = "ctb",
-           comment = "Joe and Kuo (2008) Sobol direction numbers"),
     person(given = "The authors of the dependency Rust crates", role = "ctb",
            comment = "see inst/AUTHORS file for details"))
 Description: Clean-room MIT numerical optimization suite implemented in
@@ -23,13 +19,16 @@ Description: Clean-room MIT numerical optimization suite implemented in
     solvers, composite and non-convex regularized solvers (Proximal Newton,
     'FISTA' with Barzilai-Borwein and Type-II Anderson acceleration,
     'OWL-QN', 'TMPN-Orthant', Pseudo-Huber homotopy, and Strong-Rule paths),
-    two-stage Joe and Kuo (2008) <doi:10.1137/070709359> Sobol and stratified
-    Latin Hypercube multi-start global optimization, exact 'UCMINF'
-    reference mode, and optional 'xgrad' and 'lkj' interoperability.
+    two-stage multi-start global optimization consuming Sobol sequences from
+    'sobol' alongside deterministic stratified Latin Hypercube Sampling,
+    exact 'UCMINF' reference mode, and optional 'xgrad' and 'lkj'
+    interoperability.
 URL: https://github.com/alrobles/xsolver
 BugReports: https://github.com/alrobles/xsolver/issues
 License: MIT + file LICENSE
 Depends: R (>= 4.1.0)
+Imports:
+    sobol (>= 1.0.0)
 Suggests:
     testthat (>= 3.0.0)
 Enhances:
